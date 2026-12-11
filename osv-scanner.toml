@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: 2026 Paul Fryer
+# SPDX-License-Identifier: LGPL-3.0-or-later
+#
+# OSV-Scanner exceptions for uv.lock (read by .github/workflows/dependency-audit.yml).
+#
+# Each entry is one exact version that Home Assistant itself pins, pulled in only by
+# the test-only `ha` dependency group through pytest-homeassistant-custom-component:
+# - Python 3.13 leg: HA 2026.2.3, the last HA release on Python 3.13 and the oldest
+#   HA this integration supports (hacs.json). Its pins cannot move.
+# - Python 3.14 leg: HA 2026.10.4, the newest HA the test plugin has published.
+# None of these versions ship to users: the integration runs on the user's own Home
+# Assistant, which brings its own copies. Overrides match the exact version only, so
+# any other locked version of the same package is still scanned and still fails.
+# Each entry expires so it is reviewed again. To clear one, bump the `ha` pins in
+# pyproject.toml (or drop the 3.13 leg) and delete the matching entry.
+
+[[PackageOverrides]]
+name = "aiohttp"
+version = "3.13.3"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "cryptography"
+version = "46.0.5"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "homeassistant"
+version = "2026.2.3"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "orjson"
+version = "3.11.5"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "pillow"
+version = "12.0.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "pyjwt"
+version = "2.10.1"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "pyopenssl"
+version = "25.3.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "pytest"
+version = "9.0.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "requests"
+version = "2.32.5"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "uv"
+version = "0.9.26"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "zeroconf"
+version = "0.148.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.2.3 (Python 3.13 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "orjson"
+version = "3.11.9"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.10.4 (Python 3.14 test leg); test-only, not shipped"
+
+[[PackageOverrides]]
+name = "pillow"
+version = "12.3.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "Pinned by Home Assistant 2026.10.4 (Python 3.14 test leg); test-only, not shipped"
