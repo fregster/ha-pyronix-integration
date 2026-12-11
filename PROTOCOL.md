@@ -911,8 +911,9 @@ b_payload = b"\x01" + pub
 
 **Suggested Home Assistant design (design choices, not observed behaviour):**
 
-- **Config flow inputs:** device name (`AppUser`), System ID (`PanelId`), App password, user code, plus a generated stable
-  `DeviceId`. A dummy `PushId` is accepted (§13 Q1). The integration also asks who may arm and
+- **Config flow inputs:** device name (`AppUser`), System ID (`PanelId`), App password, user code, plus a stable
+  `DeviceId` derived from the HA instance and the System ID, so setting up again needs no new
+  approval from an installer who vets devices. A dummy `PushId` is accepted (§13 Q1). The integration also asks who may arm and
   disarm (a PIN, selected HA users, or anyone); that is an HA-side check, not part of the protocol.
 - **Connection:** the panel allows **one remote session at a time** (§13 Q11), so a permanent
   connection locks out the HomeControl2 app. Two modes:

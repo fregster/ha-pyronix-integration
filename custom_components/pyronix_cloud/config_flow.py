@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from typing import TYPE_CHECKING, Any, Final, override
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
@@ -44,10 +43,10 @@ from .const import (
     CONF_PANEL_ID,
     CONF_USER_CODE,
     DEFAULT_APP_USER,
-    DEVICE_ID_BYTES,
     DOMAIN,
     MODE_PERSISTENT,
 )
+from .device_id import async_device_id
 from .input_checks import field_errors, normalise_system_id, url_allowed
 from .options_flow import PyronixOptionsFlow
 
@@ -149,8 +148,7 @@ class PyronixConfigFlow(ConfigFlow, domain=DOMAIN):
     MINOR_VERSION = 1
 
     def __init__(self) -> None:
-        """Generate this client's device ID once for the flow."""
-        self._device_id = secrets.token_hex(DEVICE_ID_BYTES)
+        """Start with no validated entry."""
         # Title, data and options of the validated entry, kept for the access step.
         self._new_entry: tuple[str, dict[str, Any], dict[str, Any]] = ("", {}, {})
 
@@ -176,7 +174,9 @@ class PyronixConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 await self.async_set_unique_id(user_input[CONF_PANEL_ID])
                 self._abort_if_unique_id_configured()
-                data = _entry_data(user_input, self._device_id)
+                panel_id = user_input[CONF_PANEL_ID]
+                device_id = await async_device_id(self.hass, panel_id)
+                data = _entry_data(user_input, device_id)
                 result = await self._async_validate(data)
                 if isinstance(result, str):
                     errors["base"] = result

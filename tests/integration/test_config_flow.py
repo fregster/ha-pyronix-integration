@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import instance_id
 import pytest
 import voluptuous as vol
 
@@ -29,6 +30,7 @@ from custom_components.pyronix_cloud.const import (
     DOMAIN,
     MODE_PERSISTENT,
 )
+from custom_components.pyronix_cloud.device_id import derive_device_id
 from custom_components.pyronix_cloud.pin_hash import pin_matches
 from pyronix_cloud import LIVE_URL, CommunicationError
 from pyronix_cloud.testing import dump
@@ -201,9 +203,7 @@ async def test_live_updates_starts_persistent(hass: HomeAssistant) -> None:
     await hass.config_entries.async_unload(result["result"].entry_id)
 
 
-async def test_device_id_is_kept_across_retries(
-    hass: HomeAssistant, gate: Gate
-) -> None:
+async def test_device_id_is_stable(hass: HomeAssistant, gate: Gate) -> None:
     form = await start(hass)
     gate.error = CommunicationError("down")
     failed = await submit(hass, form, USER_INPUT)
@@ -211,6 +211,9 @@ async def test_device_id_is_kept_across_retries(
     gate.error = None
     created = await create(hass, failed, USER_INPUT)
     assert created["type"] is FlowResultType.CREATE_ENTRY
+    instance = await instance_id.async_get(hass)
+    expected = derive_device_id(instance, dump.PANEL_ID)
+    assert created["data"][CONF_DEVICE_ID] == expected
     other = await submit(hass, await start(hass), USER_INPUT)
     assert other["type"] is FlowResultType.ABORT
     assert other["reason"] == "already_configured"

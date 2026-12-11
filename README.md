@@ -154,6 +154,11 @@ Setup also offers a **Live updates** tick box, which starts the entry in persist
 against a fake relay. Home Assistant checks the details with one short, read-only session before
 it saves them. The last setup step asks who may arm and disarm (see below).
 
+If your alarm company has to approve each new device before it can connect, you can close the
+setup form and start again once they have approved it. Home Assistant sends the same device ID
+for the same panel every time, so a second approval is not needed. (The ID is derived from Home
+Assistant's instance ID and the System ID; the instance ID itself is hashed and never sent.)
+
 ## Configuration options
 
 Change these under Settings → Devices & services → Pyronix Cloud → **Configure**. Saving reloads
