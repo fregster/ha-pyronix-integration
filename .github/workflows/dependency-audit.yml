@@ -2,13 +2,15 @@ name: Dependency audit
 
 # Scans uv.lock with OSV-Scanner, which reads uv.lock natively (osv-scanner v2), so every
 # locked version is checked, including the separate Python 3.13 and 3.14 resolutions.
-# Results go to the Security tab; the job fails while any known vulnerability is locked.
+# Results go to the Security tab; the job fails while any known vulnerability is locked,
+# apart from the Home Assistant test pins listed with reasons in osv-scanner.toml.
 
 on:
   pull_request:
     paths:
       - uv.lock
       - pyproject.toml
+      - osv-scanner.toml
       - .github/workflows/dependency-audit.yml
   schedule:
     # Daily, so advisories published after a merge are caught.
