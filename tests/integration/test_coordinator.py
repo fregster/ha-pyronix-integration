@@ -70,12 +70,48 @@ async def test_scan_interval_option(loaded: MockConfigEntry) -> None:
     assert loaded.runtime_data.update_interval == timedelta(minutes=7)
 
 
+async def test_one_missed_poll_keeps_the_last_state(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    loaded: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    coordinator = loaded.runtime_data
+    before = coordinator.data
+    cloud.behaviour = CloudBehaviour(error_letter="n")
+    await poll(hass, coordinator)
+    assert coordinator.last_update_success
+    assert coordinator.data is before
+    assert coordinator.connection_state is ConnectionState.ERROR
+    assert "PanelOfflineError" in caplog.text
+    assert "1 missed" in caplog.text
+    cloud.behaviour = CloudBehaviour()
+    await poll(hass, coordinator)  # a success starts the count again
+    cloud.behaviour = CloudBehaviour(error_letter="n")
+    await poll(hass, coordinator)
+    assert coordinator.last_update_success
+
+
+async def test_a_command_starts_the_missed_count_again(
+    hass: HomeAssistant, cloud: FakeCloud, loaded: MockConfigEntry
+) -> None:
+    coordinator = loaded.runtime_data
+    cloud.behaviour = CloudBehaviour(error_letter="n")
+    await poll(hass, coordinator)
+    cloud.behaviour = CloudBehaviour()
+    await coordinator.async_disarm([0])
+    cloud.behaviour = CloudBehaviour(error_letter="n")
+    await poll(hass, coordinator)
+    assert coordinator.last_update_success
+
+
 async def test_poll_failure_is_update_failed(
     hass: HomeAssistant, cloud: FakeCloud, loaded: MockConfigEntry
 ) -> None:
     coordinator = loaded.runtime_data
     cloud.behaviour = CloudBehaviour(error_letter="n")
     await poll(hass, coordinator)
+    await poll(hass, coordinator)  # the second miss in a row
     assert not coordinator.last_update_success
     error = coordinator.last_exception
     assert isinstance(error, UpdateFailed)

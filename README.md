@@ -357,6 +357,11 @@ Many errors appear in two places: as a message when setup or an action fails, an
 as "Failed to read the panel state (*ErrorName*)" in the log while the entities are unavailable.
 Both are listed below.
 
+A single failed poll is usually the cloud relay having a bad moment, so in on-demand mode the
+entities keep the last panel state for one missed poll; the log shows a warning and the
+**Connection state** sensor shows `error`. They become unavailable only if the next poll fails
+too. A failed login is never forgiven like this: it asks you to re-authenticate at once.
+
 ### The panel rejected the System ID, app password or user code
 
 Shown during setup (`invalid_auth`), or as a request to re-authenticate the integration
