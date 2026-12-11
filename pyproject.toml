@@ -39,7 +39,7 @@ dev = [
     "pre-commit>=4",
 ]
 lint = [
-    "ruff==0.17.3",
+    "ruff==0.17.6",
     "mypy==1.19.1",
     "codespell>=2.4",
     "reuse>=5",
@@ -61,7 +61,7 @@ ha = [
 ]
 # Mutation testing of the pure protocol modules ([tool.mutmut] below).
 mutation = [
-    "mutmut==3.8.1",
+    "mutmut==3.10.0",
 ]
 # Dependencies of the stand-alone research probe (probe/), not of the library.
 probe = [
