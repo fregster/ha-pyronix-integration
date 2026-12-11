@@ -136,13 +136,6 @@ def _error_key(err: Exception) -> str:
     return next((key for kinds, key in _ERRORS if isinstance(err, kinds)), "unknown")
 
 
-def _reported_id(snapshot: PanelSnapshot, fallback: str | None) -> str | None:
-    """Return the System ID the panel reported, or ``fallback`` if it sent none."""
-    if snapshot.info is None:
-        return fallback
-    return snapshot.info.panel_id.upper()
-
-
 def _title(snapshot: PanelSnapshot) -> str:
     """Return the entry title: the panel's site name, if it has one."""
     site = snapshot.info.site_name.strip() if snapshot.info else ""
@@ -260,8 +253,8 @@ class PyronixConfigFlow(ConfigFlow, domain=DOMAIN):
             if isinstance(result, str):
                 errors["base"] = result
             else:
-                await self.async_set_unique_id(_reported_id(result, entry.unique_id))
-                self._abort_if_unique_id_mismatch()
+                # No System ID check here: it cannot change in these steps, and
+                # the session only reached the panel if its announce matched.
                 return self.async_update_reload_and_abort(
                     entry, data_updates=user_input
                 )

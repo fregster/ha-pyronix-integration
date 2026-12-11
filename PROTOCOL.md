@@ -567,7 +567,7 @@ one-letter names showed up in jadx as unrelated library constants; they resolve 
 |---|---|---|
 | `SiteName` | string | Site name |
 | `VersionHi` / `VersionLo` | int | Firmware version, major / minor |
-| `Panel` | string | Panel ID |
+| `Panel` | string | Panel ID. **Reported (third-party, 2026-12, issue #5):** on an Enforcer it apparently did not equal the System ID, so a client should not rely on it; the announce (§4.4) already proves the System ID |
 | `Areas` | int | Number of areas |
 | `Inputs` | int | Number of inputs (zones) |
 | `Outputs` | int | Number of outputs |

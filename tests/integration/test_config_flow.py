@@ -373,13 +373,31 @@ async def test_reauth_rejects_a_malformed_code(
 @pytest.mark.parametrize(
     "panel_behaviour", [PanelBehaviour(documents=dump.login_dump("OTHERPNL"))]
 )
-async def test_reauth_other_panel(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+async def test_reauth_ignores_the_panel_document_id(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    # Some panels report an ID other than the System ID (issue #5); the announce
+    # already proved the System ID, so reauth must still succeed.
     flow = await entry.start_reauth_flow(hass)
     result = await submit(
         hass, flow, {CONF_APP_PASSWORD: "app-password", CONF_USER_CODE: "1234"}
     )
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "unique_id_mismatch"
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("panel_behaviour", [PanelBehaviour(panel_id="OTHERPNL")])
+async def test_reauth_fails_when_another_panel_answers(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    flow = await entry.start_reauth_flow(hass)
+    result = await submit(
+        hass, flow, {CONF_APP_PASSWORD: "app-password", CONF_USER_CODE: "1234"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert entry.data == ENTRY_DATA
 
 
 @pytest.mark.parametrize("panel_behaviour", [PanelBehaviour(documents=dump_with(None))])
@@ -423,7 +441,7 @@ async def test_reconfigure(
 @pytest.mark.parametrize(
     "panel_behaviour", [PanelBehaviour(documents=dump.login_dump("OTHERPNL"))]
 )
-async def test_reconfigure_other_panel(
+async def test_reconfigure_ignores_the_panel_document_id(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
     flow = await entry.start_reconfigure_flow(hass)
@@ -437,8 +455,8 @@ async def test_reconfigure_other_panel(
         },
     )
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "unique_id_mismatch"
-    assert entry.data == ENTRY_DATA
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
 
 
 def test_translations_match_strings() -> None:

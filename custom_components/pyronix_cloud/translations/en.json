@@ -91,8 +91,7 @@
     "abort": {
       "already_configured": "This panel is already configured.",
       "reauth_successful": "Re-authentication was successful.",
-      "reconfigure_successful": "Re-configuration was successful.",
-      "unique_id_mismatch": "These details reach a different panel. Add it as a new entry instead."
+      "reconfigure_successful": "Re-configuration was successful."
     }
   },
   "options": {
