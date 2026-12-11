@@ -567,7 +567,7 @@ one-letter names showed up in jadx as unrelated library constants; they resolve 
 |---|---|---|
 | `SiteName` | string | Site name |
 | `VersionHi` / `VersionLo` | int | Firmware version, major / minor |
-| `Panel` | string | Panel ID |
+| `Panel` | string | Panel ID. **Reported (third-party, 2026-12, issue #5):** on an Enforcer it apparently did not equal the System ID, so a client should not rely on it; the announce (§4.4) already proves the System ID |
 | `Areas` | int | Number of areas |
 | `Inputs` | int | Number of inputs (zones) |
 | `Outputs` | int | Number of outputs |
@@ -911,8 +911,9 @@ b_payload = b"\x01" + pub
 
 **Suggested Home Assistant design (design choices, not observed behaviour):**
 
-- **Config flow inputs:** device name (`AppUser`), System ID (`PanelId`), App password, user code, plus a generated stable
-  `DeviceId`. A dummy `PushId` is accepted (§13 Q1). The integration also asks who may arm and
+- **Config flow inputs:** device name (`AppUser`), System ID (`PanelId`), App password, user code, plus a stable
+  `DeviceId` derived from the HA instance and the System ID, so setting up again needs no new
+  approval from an installer who vets devices. A dummy `PushId` is accepted (§13 Q1). The integration also asks who may arm and
   disarm (a PIN, selected HA users, or anyone); that is an HA-side check, not part of the protocol.
 - **Connection:** the panel allows **one remote session at a time** (§13 Q11), so a permanent
   connection locks out the HomeControl2 app. Two modes:

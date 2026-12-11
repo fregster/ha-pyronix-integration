@@ -154,6 +154,11 @@ Setup also offers a **Live updates** tick box, which starts the entry in persist
 against a fake relay. Home Assistant checks the details with one short, read-only session before
 it saves them. The last setup step asks who may arm and disarm (see below).
 
+If your alarm company has to approve each new device before it can connect, you can close the
+setup form and start again once they have approved it. Home Assistant sends the same device ID
+for the same panel every time, so a second approval is not needed. (The ID is derived from Home
+Assistant's instance ID and the System ID; the instance ID itself is hashed and never sent.)
+
 ## Configuration options
 
 Change these under Settings → Devices & services → Pyronix Cloud → **Configure**. Saving reloads
@@ -356,6 +361,11 @@ actions:
 Many errors appear in two places: as a message when setup or an action fails, and, for a poll,
 as "Failed to read the panel state (*ErrorName*)" in the log while the entities are unavailable.
 Both are listed below.
+
+A single failed poll is usually the cloud relay having a bad moment, so in on-demand mode the
+entities keep the last panel state for one missed poll; the log shows a warning and the
+**Connection state** sensor shows `error`. They become unavailable only if the next poll fails
+too. A failed login is never forgiven like this: it asks you to re-authenticate at once.
 
 ### The panel rejected the System ID, app password or user code
 

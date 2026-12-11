@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import instance_id
 import pytest
 import voluptuous as vol
 
@@ -29,6 +30,7 @@ from custom_components.pyronix_cloud.const import (
     DOMAIN,
     MODE_PERSISTENT,
 )
+from custom_components.pyronix_cloud.device_id import derive_device_id
 from custom_components.pyronix_cloud.pin_hash import pin_matches
 from pyronix_cloud import LIVE_URL, CommunicationError
 from pyronix_cloud.testing import dump
@@ -201,9 +203,7 @@ async def test_live_updates_starts_persistent(hass: HomeAssistant) -> None:
     await hass.config_entries.async_unload(result["result"].entry_id)
 
 
-async def test_device_id_is_kept_across_retries(
-    hass: HomeAssistant, gate: Gate
-) -> None:
+async def test_device_id_is_stable(hass: HomeAssistant, gate: Gate) -> None:
     form = await start(hass)
     gate.error = CommunicationError("down")
     failed = await submit(hass, form, USER_INPUT)
@@ -211,6 +211,9 @@ async def test_device_id_is_kept_across_retries(
     gate.error = None
     created = await create(hass, failed, USER_INPUT)
     assert created["type"] is FlowResultType.CREATE_ENTRY
+    instance = await instance_id.async_get(hass)
+    expected = derive_device_id(instance, dump.PANEL_ID)
+    assert created["data"][CONF_DEVICE_ID] == expected
     other = await submit(hass, await start(hass), USER_INPUT)
     assert other["type"] is FlowResultType.ABORT
     assert other["reason"] == "already_configured"
@@ -373,13 +376,31 @@ async def test_reauth_rejects_a_malformed_code(
 @pytest.mark.parametrize(
     "panel_behaviour", [PanelBehaviour(documents=dump.login_dump("OTHERPNL"))]
 )
-async def test_reauth_other_panel(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+async def test_reauth_ignores_the_panel_document_id(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    # Some panels report an ID other than the System ID (issue #5); the announce
+    # already proved the System ID, so reauth must still succeed.
     flow = await entry.start_reauth_flow(hass)
     result = await submit(
         hass, flow, {CONF_APP_PASSWORD: "app-password", CONF_USER_CODE: "1234"}
     )
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "unique_id_mismatch"
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("panel_behaviour", [PanelBehaviour(panel_id="OTHERPNL")])
+async def test_reauth_fails_when_another_panel_answers(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    flow = await entry.start_reauth_flow(hass)
+    result = await submit(
+        hass, flow, {CONF_APP_PASSWORD: "app-password", CONF_USER_CODE: "1234"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert entry.data == ENTRY_DATA
 
 
 @pytest.mark.parametrize("panel_behaviour", [PanelBehaviour(documents=dump_with(None))])
@@ -423,7 +444,7 @@ async def test_reconfigure(
 @pytest.mark.parametrize(
     "panel_behaviour", [PanelBehaviour(documents=dump.login_dump("OTHERPNL"))]
 )
-async def test_reconfigure_other_panel(
+async def test_reconfigure_ignores_the_panel_document_id(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
     flow = await entry.start_reconfigure_flow(hass)
@@ -437,8 +458,8 @@ async def test_reconfigure_other_panel(
         },
     )
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "unique_id_mismatch"
-    assert entry.data == ENTRY_DATA
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
 
 
 def test_translations_match_strings() -> None:

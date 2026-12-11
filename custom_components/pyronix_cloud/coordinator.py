@@ -37,6 +37,7 @@ from .const import (
     ConnectionState,
 )
 from .live import LiveSession
+from .missed_polls import MissedPolls
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
@@ -124,6 +125,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         self.lock = asyncio.Lock()
         self._state = ConnectionState.IDLE
         self._live = LiveSession(self) if persistent else None
+        self._missed = MissedPolls()
 
     @property
     def persistent(self) -> bool:
@@ -192,13 +194,33 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
             if self._live is not None:
                 return await self._live.async_connect()
             async with self._session() as client:
-                return client.snapshot
+                snapshot = client.snapshot
         except AUTH_ERRORS as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
         except PyronixError as err:
+            return self._keep_last_snapshot(err)
+        self._missed.succeeded()
+        return snapshot
+
+    def _keep_last_snapshot(self, err: PyronixError) -> PanelSnapshot:
+        """Return the last state after a missed poll, or raise once too many missed.
+
+        Only short sessions are forgiven: the live session reports its own drops.
+
+        Raises:
+            UpdateFailed: Live mode, no state yet, or too many polls in a row failed.
+        """
+        if self._live is not None or not self._missed.failed():
             raise update_failed(err) from err
+        _LOGGER.warning(
+            "Could not read the panel state (%s); showing the last state until "
+            "the next poll (%d missed)",
+            type(err).__name__,
+            self._missed.missed,
+        )
+        return self.data
 
     async def _async_command(self, action: ClientAction) -> None:
         """Run a command in a session and publish the snapshot it returns."""
@@ -213,6 +235,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
             if isinstance(err, AUTH_ERRORS):
                 self.config_entry.async_start_reauth(self.hass)
             raise _command_error(err) from err
+        self._missed.succeeded()
         self.async_set_updated_data(snapshot)
 
     @asynccontextmanager

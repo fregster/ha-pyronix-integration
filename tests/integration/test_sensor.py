@@ -68,6 +68,11 @@ async def test_connection_state_shows_errors(
     cloud.behaviour = CloudBehaviour(error_letter="n")
     await loaded.runtime_data.async_refresh()
     await hass.async_block_till_done()
+    # One missed poll keeps the last state, but the link sensor shows it.
+    assert state_of(hass, "connection_state") == "error"
+    assert state_of(hass, "faults") == "0"
+    await loaded.runtime_data.async_refresh()
+    await hass.async_block_till_done()
     assert state_of(hass, "connection_state") == "error"
     assert state_of(hass, "faults") == STATE_UNAVAILABLE
 

@@ -252,6 +252,9 @@ async def test_unavailable_when_the_panel_cannot_be_reached(
     cloud.behaviour = CloudBehaviour(error_letter="n")
     await loaded.runtime_data.async_refresh()
     await hass.async_block_till_done()
+    assert state_of(hass, "alarm") == State.DISARMED  # one missed poll is forgiven
+    await loaded.runtime_data.async_refresh()
+    await hass.async_block_till_done()
     assert state_of(hass, "alarm") == STATE_UNAVAILABLE
     cloud.behaviour = CloudBehaviour()
     await loaded.runtime_data.async_refresh()
