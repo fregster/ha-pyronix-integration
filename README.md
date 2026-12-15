@@ -8,81 +8,104 @@
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fregster&repository=ha-pyronix-integration&category=integration)
 
-Monitor and control Pyronix intruder alarm panels (Euro 46, Enforcer) from Home Assistant. The
-integration connects through the Pyronix Cloud, the same end-to-end encrypted relay used by the
-official **HomeControl2.0** app, so no additional hardware or panel changes are required.
+Bring your Pyronix intruder alarm into Home Assistant. Arm, disarm and force arm from dashboards,
+voice assistants and automations, see every door contact and PIR as a sensor, and get the panel's
+own reason when it refuses to set.
 
-> [!NOTE]
-> **Status: beta.** Arming, disarming, force arming, state polling and live updates have been
-> verified against a real Pyronix Euro 46. The library and integration are also covered by an
-> offline test suite with 100 % branch coverage against a simulated cloud and panel. This is an
-> unofficial integration and is not a substitute for a monitored alarm; see
-> [Known limitations](#known-limitations).
+The integration talks to the panel through the Pyronix Cloud, the same end-to-end encrypted relay
+that the official **HomeControl2.0** app uses. There is no extra hardware to buy and nothing to
+change on the panel: if the app works, this works. Setup takes the four details you already type
+into the app.
 
-Not affiliated with or endorsed by Pyronix or Hikvision.
+**Verified on real panels:** Pyronix **Euro 46** (by the maintainer) and **Enforcer** (by an end
+user). See [Compatibility](#compatibility).
+
+Not affiliated with or endorsed by Pyronix or Hikvision. This is not a substitute for a monitored
+alarm; see [Known limitations](#known-limitations).
 
 ## Contents
 
-- [Highlights](#highlights)
+- [Why this integration](#why-this-integration)
+- [What's new in 0.3.0](#whats-new-in-030)
 - [Compatibility](#compatibility)
-- [How it works](#how-it-works)
 - [Features](#features)
+- [How data is updated](#how-data-is-updated)
 - [Installation](#installation)
-- [Configuration](#what-you-need)
+- [What you need](#what-you-need)
+- [Configuration options](#configuration-options)
 - [Arming and force arming](#arming-and-force-arming)
 - [Automation examples](#automation-examples)
 - [Known limitations](#known-limitations)
 - [Troubleshooting](#troubleshooting)
+- [How it works](#how-it-works)
 - [Development](#development)
 - [Licence](#licence)
 
-## Highlights
+## Why this integration
 
-- **Full alarm control.** Arm (away, night and custom levels, or individual areas), disarm and
-  force arm from dashboards, voice assistants and automations.
-- **Secure by default.** Every arm and disarm passes an access check: a PIN (stored only as a
-  salted scrypt hash), a list of permitted Home Assistant users, or no check at all, as you
-  choose.
-- **Clear feedback.** If the panel refuses to set, the action fails with the panel's own reason,
-  for example "Full Set cannot be armed: Landing DT Open".
-- **Every input as a sensor.** Door contacts, PIRs and other inputs become binary sensors that
-  can drive notifications, lighting and heating.
-- **Two connection modes.** Short on-demand sessions that keep the HomeControl2 app available
-  (default), or a persistent session with sub-second updates.
-- **Safe failure behaviour.** Commands are never retried automatically, sessions always close
-  cleanly, and credentials are redacted from logs and diagnostics.
+- **Installs in minutes with HACS.** One click adds the repository; the client library comes from
+  PyPI. Setup is a normal Home Assistant config flow that asks for the details shown in the
+  HomeControl2 app. No packet captures, emulators or extracted keys.
+- **Complete alarm control.** Arm away, night and custom levels (or individual areas on area-set
+  panels), disarm, and force arm with open inputs omitted, just like the app. Both level-set and
+  area-set panels are supported.
+- **Every input as a sensor.** Door contacts, PIRs and other inputs become binary sensors, ready
+  to drive notifications, lighting and heating. Panel faults and the connection state have their
+  own sensors, and the panel firmware shows on the device page.
+- **Your choice of real time or app-friendly.** The panel allows only one remote session. Poll in
+  short on-demand sessions that leave the app free (the default), or keep a persistent session for
+  instant updates. Switch between them, or pause live updates for a set time, from a dashboard or
+  an automation.
+- **Secure by default.** Every arm and disarm passes an access check of your choosing: a PIN
+  (stored only as a salted scrypt hash), a list of permitted Home Assistant users, or no check.
+  Credentials are redacted from logs and diagnostics.
+- **Clear, honest feedback.** If the panel refuses to set, the action fails with the panel's own
+  reason, for example "Full Set cannot be armed: Landing DT Open". Commands are never retried
+  behind your back, so an unconfirmed arm or disarm is reported, not repeated.
+- **Resilient.** A single missed poll keeps the last known state instead of blanking every entity,
+  live mode reconnects with back-off, and every session ends with a clean goodbye to the panel.
+- **Installer-friendly.** The same device ID is sent for the same panel every time, so an alarm
+  company that approves each new device only has to approve Home Assistant once.
+- **Built to Home Assistant's standards.** Written to the Platinum tier of the
+  [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+  (self-assessed: every rule met except the brands listing, see
+  [quality_scale.yaml](custom_components/pyronix_cloud/quality_scale.yaml)), with strict typing
+  and 100 % branch coverage against a simulated cloud and panel.
+- **Open protocol.** The full protocol is documented in [PROTOCOL.md](PROTOCOL.md), and the
+  client library [`pyronix-cloud`](https://pypi.org/project/pyronix-cloud/) works without Home
+  Assistant.
 
 See [Automation examples](#automation-examples) for ready-made YAML.
+
+## What's new in 0.3.0
+
+- **Live updates switch.** Turn persistent mode on or off at any time, without reloading. The
+  choice survives a restart.
+- **Pause live updates.** A button and the `pyronix_cloud.pause_live_updates` action (with an
+  optional `duration` of up to 24 hours) free the panel for the HomeControl2 app. Home Assistant
+  keeps polling at the normal interval while paused, then goes live again.
+- **Live updates resume sensor.** Shows when the current pause ends.
+
+Recent fixes (0.2.2): entities keep their last state through one missed poll, re-authentication
+works on panels (such as the Enforcer) that report their ID differently, and the device ID stays
+the same when you set up the same panel again. Full notes are on the
+[releases page](https://github.com/fregster/ha-pyronix-integration/releases).
 
 ## Compatibility
 
 | Item | Supported |
 |---|---|
 | Home Assistant | 2026.2 or later |
-| Panels | Pyronix Euro 46 (verified). Enforcer uses the same protocol but has not been verified yet. |
+| Panels | Pyronix **Euro 46** (verified by the maintainer) and **Enforcer** (verified by an end user). Enforcer X, which uses a 32-character System ID, is not supported. |
 | Panel connectivity | Any module that connects the panel to the Pyronix Cloud (for example DIGI-WiFi or DIGI-LAN) |
 | Subscription | An active Pyronix Cloud subscription for the panel |
 | Panel modes | Level-set panels (levels A/B/C) and area-set panels |
 
-Reports from other models and firmware versions are welcome; please open an
+On the Euro 46, arming, disarming, force arming, state polling and live updates have all been
+checked against the real panel.
+
+Using another model or firmware version? Reports, good or bad, help everyone; please open an
 [issue](https://github.com/fregster/ha-pyronix-integration/issues).
-
-## How it works
-
-The panel has no local API that the app uses. Everything goes through the Pyronix Cloud:
-
-```
-Home Assistant ──WSS──▶ wss://app.pyronixcloud.com ──(panel uplink)──▶ Panel
-        └────────── end-to-end session: ECDH P-256 + AES-128-CFB ──────────┘
-```
-
-1. **Cloud relay.** An XML-like handshake identifies the panel and opens a relay.
-2. **Encrypted panel session.** Binary frames are protected with keys derived from an ECDH
-   exchange and the panel's app password.
-3. **Application layer.** The client sends one-byte opcodes (arm, disarm, omit, outputs, log). The
-   panel replies with JSON documents (panel, areas, inputs, outputs, user, faults, log).
-
-The full specification is in [PROTOCOL.md](PROTOCOL.md).
 
 ## Features
 
@@ -93,6 +116,7 @@ The full specification is in [PROTOCOL.md](PROTOCOL.md).
 | `sensor` | Diagnostic: connection state (disabled by default) and fault count. *Live updates resume*: when a pause ends. |
 | `switch` | *Live updates*: on keeps the persistent session open, off polls instead. |
 | `button` | *Pause live updates*: frees the panel for the app for the pause length in the options. |
+| Device info | The panel firmware version, updated when the panel reports a new one. |
 | Diagnostics | Download with all credentials and identifiers redacted. |
 
 Planned: output switches, input omit, the event log and PIR-camera photos.
@@ -368,8 +392,8 @@ actions:
   the app.
 - **Not a monitored alarm.** Do not rely on Home Assistant to tell you about a break-in. Keep
   your alarm's own signalling or monitoring.
-- **Verified hardware.** All features are verified on a Euro 46. Other models (Enforcer) and
-  other firmware versions are expected to work but have not been verified.
+- **Verified hardware.** Verified on a Euro 46 and an Enforcer. Other firmware versions are
+  expected to work; Enforcer X is not supported.
 - **One command at a time.** A second arm or disarm while the first is still running fails with
   an error saying the panel is already busy with another command.
 - **No automatic retries of commands.** If the panel does not confirm a command, the integration
@@ -532,6 +556,23 @@ Nothing is left on the panel: the integration changes no panel settings and inst
 it, so the HomeControl2 app works as before. Past sessions stay in the panel's event log under the
 device name you chose.
 
+## How it works
+
+The panel has no local API that the app uses. Everything goes through the Pyronix Cloud:
+
+```
+Home Assistant ──WSS──▶ wss://app.pyronixcloud.com ──(panel uplink)──▶ Panel
+        └────────── end-to-end session: ECDH P-256 + AES-128-CFB ──────────┘
+```
+
+1. **Cloud relay.** An XML-like handshake identifies the panel and opens a relay.
+2. **Encrypted panel session.** Binary frames are protected with keys derived from an ECDH
+   exchange and the panel's app password.
+3. **Application layer.** The client sends one-byte opcodes (arm, disarm, omit, outputs, log). The
+   panel replies with JSON documents (panel, areas, inputs, outputs, user, faults, log).
+
+The full specification is in [PROTOCOL.md](PROTOCOL.md).
+
 ## Development
 
 ### Repository layout
@@ -549,9 +590,10 @@ apk/, decompiled/, reference/  Local-only reverse-engineering inputs (gitignored
 ### Roadmap
 
 1. ~~Probe~~: done; read-only live sessions answered most of PROTOCOL.md §13.
-2. ~~Library~~ and ~~integration~~: done; arming and disarming verified on a live Euro 46.
-3. Outputs, input omit, the event log and PIR-camera photos.
-4. ~~Publish `pyronix-cloud` to PyPI~~ and list in the HACS default repository; later, HA core.
+2. ~~Library~~ and ~~integration~~: done; verified on a live Euro 46 and Enforcer.
+3. ~~Live updates switch and timed pause~~: done in 0.3.0.
+4. Outputs, input omit, the event log and PIR-camera photos.
+5. ~~Publish `pyronix-cloud` to PyPI~~ and list in the HACS default repository; later, HA core.
 
 ### Developing against the fake panel
 
