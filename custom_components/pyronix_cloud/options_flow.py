@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Paul Fryer
 # SPDX-License-Identifier: Apache-2.0
-"""Options flow for the connection mode, poll interval and arm/disarm rules."""
+"""Options flow for the connection mode, poll and pause times, and arm rules."""
 
 from __future__ import annotations
 
@@ -23,10 +23,14 @@ from .const import (
     CONF_ALWAYS_FORCE_ARM,
     CONF_ARM_ACCESS,
     CONF_MODE,
+    CONF_PAUSE_MINUTES,
     CONF_PIN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_PAUSE_MINUTES,
     DEFAULT_SCAN_INTERVAL,
+    MAX_PAUSE_MINUTES,
     MAX_SCAN_INTERVAL,
+    MIN_PAUSE_MINUTES,
     MIN_SCAN_INTERVAL,
     MODE_ON_DEMAND,
     MODE_PERSISTENT,
@@ -54,6 +58,7 @@ class PyronixOptionsFlow(OptionsFlowWithReload):
                     data={
                         CONF_MODE: user_input[CONF_MODE],
                         CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                        CONF_PAUSE_MINUTES: int(user_input[CONF_PAUSE_MINUTES]),
                         **access,
                         CONF_ALWAYS_FORCE_ARM: user_input[CONF_ALWAYS_FORCE_ARM],
                     }
@@ -73,6 +78,17 @@ class PyronixOptionsFlow(OptionsFlowWithReload):
                     NumberSelectorConfig(
                         min=MIN_SCAN_INTERVAL,
                         max=MAX_SCAN_INTERVAL,
+                        step=1,
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="min",
+                    )
+                ),
+                vol.Required(
+                    CONF_PAUSE_MINUTES, default=DEFAULT_PAUSE_MINUTES
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_PAUSE_MINUTES,
+                        max=MAX_PAUSE_MINUTES,
                         step=1,
                         mode=NumberSelectorMode.BOX,
                         unit_of_measurement="min",

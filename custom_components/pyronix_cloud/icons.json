@@ -1,5 +1,10 @@
 {
   "entity": {
+    "button": {
+      "pause_live_updates": {
+        "default": "mdi:pause-circle-outline"
+      }
+    },
     "sensor": {
       "connection_state": {
         "default": "mdi:cloud-outline",
@@ -11,12 +16,26 @@
       },
       "faults": {
         "default": "mdi:alert-circle-outline"
+      },
+      "live_updates_resume": {
+        "default": "mdi:timer-play-outline"
+      }
+    },
+    "switch": {
+      "live_updates": {
+        "default": "mdi:access-point-off",
+        "state": {
+          "on": "mdi:access-point"
+        }
       }
     }
   },
   "services": {
     "force_arm": {
       "service": "mdi:shield-alert-outline"
+    },
+    "pause_live_updates": {
+      "service": "mdi:pause-circle-outline"
     }
   }
 }

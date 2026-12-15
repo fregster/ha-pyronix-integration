@@ -8,26 +8,16 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import timedelta
 import logging
-from typing import TYPE_CHECKING, Final, override
+from typing import TYPE_CHECKING, override
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from pyronix_cloud import (
-    AccessDeniedError,
-    AuthenticationError,
-    CommandInProgressError,
-    CommandNotConfirmedError,
-    NotConnectedError,
-    NotPermittedError,
-    PanelBusyError,
-    PanelSnapshot,
-    PyronixError,
-    SetRefusedError,
-)
+from pyronix_cloud import PanelSnapshot, PyronixError
 
 from .client_factory import create_client
+from .command_errors import AUTH_ERRORS, command_error, update_failed
 from .const import (
     CONF_MODE,
     CONF_SCAN_INTERVAL,
@@ -37,6 +27,7 @@ from .const import (
     ConnectionState,
 )
 from .live import LiveSession
+from .live_control import LiveControl
 from .missed_polls import MissedPolls
 
 if TYPE_CHECKING:
@@ -48,49 +39,8 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-AUTH_ERRORS: Final = (AuthenticationError, AccessDeniedError)
-"""Errors that mean the stored credentials no longer work."""
-
-_COMMAND_ERRORS: Final[tuple[tuple[type[PyronixError], str], ...]] = (
-    (NotPermittedError, "not_permitted"),
-    (CommandNotConfirmedError, "command_not_confirmed"),
-    (CommandInProgressError, "command_in_progress"),
-    (NotConnectedError, "not_connected"),
-    (AuthenticationError, "auth_failed"),
-    (AccessDeniedError, "auth_failed"),
-    (PanelBusyError, "panel_busy"),
-)
-
 type PyronixConfigEntry = ConfigEntry[PyronixCoordinator]
 type ClientAction = Callable[[PyronixClient], Awaitable[PanelSnapshot]]
-
-
-def update_failed(err: PyronixError) -> UpdateFailed:
-    """Return the translated UpdateFailed for a failed session."""
-    return UpdateFailed(
-        translation_domain=DOMAIN,
-        translation_key="update_failed",
-        translation_placeholders={"error": type(err).__name__},
-    )
-
-
-def _command_error(err: PyronixError) -> HomeAssistantError:
-    """Return the translated HomeAssistantError for a failed arm or disarm."""
-    if isinstance(err, SetRefusedError):
-        return HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="arm_refused",
-            translation_placeholders={"area": err.area.name, "reason": err.reason},
-        )
-    key = next(
-        (key for kind, key in _COMMAND_ERRORS if isinstance(err, kind)),
-        "command_failed",
-    )
-    return HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key=key,
-        translation_placeholders={"error": type(err).__name__},
-    )
 
 
 class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
@@ -111,12 +61,13 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         """
         persistent = entry.options.get(CONF_MODE) == MODE_PERSISTENT
         minutes = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        self._poll_interval = timedelta(minutes=minutes)
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=None if persistent else timedelta(minutes=minutes),
+            update_interval=None if persistent else self._poll_interval,
             always_update=False,
         )
         # Sessions follow each other closely (polls, commands, reconnects), and
@@ -126,6 +77,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         self._state = ConnectionState.IDLE
         self._live = LiveSession(self) if persistent else None
         self._missed = MissedPolls()
+        self.live_control = LiveControl(self, enabled=persistent)
 
     @property
     def persistent(self) -> bool:
@@ -173,8 +125,33 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         numbers = tuple(areas)
         await self._async_command(lambda client: client.disarm(numbers))
 
+    async def async_set_live(self, *, live: bool) -> None:
+        """Switch between the live session and polling, then refresh.
+
+        Leaving live mode says goodbye first, so the panel's one remote session
+        is free before the first poll.
+        """
+        if live == self.persistent:
+            return
+        if self._live is not None:
+            session, self._live = self._live, None
+            await session.async_stop()
+            self.set_connection_state(ConnectionState.IDLE)
+        else:
+            self._live = LiveSession(self)
+        self.update_interval = None if live else self._poll_interval
+        await self.async_refresh()
+        failed = not self.last_update_success
+        if failed and self._live is not None and not self._auth_failed():
+            self._live.retry_later()
+
+    def _auth_failed(self) -> bool:
+        """Whether the last refresh failed because the credentials were rejected."""
+        return isinstance(self.last_exception, ConfigEntryAuthFailed)
+
     async def async_close(self) -> None:
         """Stop reconnecting, say goodbye and close the session. Idempotent."""
+        self.live_control.cancel()
         if self._live is not None:
             await self._live.async_stop()
         else:
@@ -234,7 +211,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         except PyronixError as err:
             if isinstance(err, AUTH_ERRORS):
                 self.config_entry.async_start_reauth(self.hass)
-            raise _command_error(err) from err
+            raise command_error(err) from err
         self._missed.succeeded()
         self.async_set_updated_data(snapshot)
 

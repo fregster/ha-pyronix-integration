@@ -13,6 +13,7 @@ from custom_components.pyronix_cloud.const import (
     CONF_ALWAYS_FORCE_ARM,
     CONF_ARM_ACCESS,
     CONF_MODE,
+    CONF_PAUSE_MINUTES,
     CONF_PIN,
     CONF_PIN_HASH,
     CONF_SCAN_INTERVAL,
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 BASE: dict[str, Any] = {
     CONF_MODE: MODE_ON_DEMAND,
     CONF_SCAN_INTERVAL: 2.0,
+    CONF_PAUSE_MINUTES: 5.0,
     CONF_ALWAYS_FORCE_ARM: False,
 }
 SAVED_PIN = hash_pin("4711")
@@ -74,6 +76,7 @@ async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
             **BASE,
             CONF_MODE: MODE_PERSISTENT,
             CONF_SCAN_INTERVAL: 5.0,
+            CONF_PAUSE_MINUTES: 10.0,
             CONF_ARM_ACCESS: "anyone",
             CONF_ALWAYS_FORCE_ARM: True,
         },
@@ -82,6 +85,7 @@ async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
     assert entry.options == {
         CONF_MODE: MODE_PERSISTENT,
         CONF_SCAN_INTERVAL: 5,
+        CONF_PAUSE_MINUTES: 10,
         CONF_ARM_ACCESS: "anyone",
         CONF_ALWAYS_FORCE_ARM: True,
     }
@@ -95,6 +99,7 @@ async def test_options_form_defaults(
     assert defaults(form) == {
         CONF_MODE: MODE_ON_DEMAND,
         CONF_SCAN_INTERVAL: 2,
+        CONF_PAUSE_MINUTES: 5,
         CONF_ARM_ACCESS: "anyone",
         CONF_USERS: [],
         CONF_ALLOW_AUTOMATIONS: False,
@@ -162,6 +167,7 @@ async def test_users_mode(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert entry.options == {
         CONF_MODE: MODE_ON_DEMAND,
         CONF_SCAN_INTERVAL: 2,
+        CONF_PAUSE_MINUTES: 5,
         CONF_ARM_ACCESS: "users",
         CONF_USERS: [alice.id],
         CONF_ALLOW_AUTOMATIONS: False,

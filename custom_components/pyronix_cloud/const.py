@@ -42,6 +42,11 @@ CONF_SCAN_INTERVAL: Final = "scan_interval"
 DEFAULT_SCAN_INTERVAL: Final = 2
 MIN_SCAN_INTERVAL: Final = 1
 MAX_SCAN_INTERVAL: Final = 60
+CONF_PAUSE_MINUTES: Final = "pause_minutes"
+"""Minutes the pause button pauses live updates for."""
+DEFAULT_PAUSE_MINUTES: Final = 5
+MIN_PAUSE_MINUTES: Final = 1
+MAX_PAUSE_MINUTES: Final = 1440
 
 # Who may arm and disarm (options; chosen during setup and in the options flow).
 CONF_ARM_ACCESS: Final = "arm_access"
@@ -61,6 +66,8 @@ PIN_MAX_LENGTH: Final = 8
 
 SERVICE_FORCE_ARM: Final = "force_arm"
 ATTR_MODE: Final = "mode"
+SERVICE_PAUSE_LIVE_UPDATES: Final = "pause_live_updates"
+ATTR_DURATION: Final = "duration"
 
 LEVEL_MODES: Final[dict[str, AlarmControlPanelState]] = {
     "A": AlarmControlPanelState.ARMED_AWAY,

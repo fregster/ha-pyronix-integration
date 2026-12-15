@@ -20,3 +20,14 @@ force_arm:
             - away
             - night
             - custom_bypass
+pause_live_updates:
+  target:
+    entity:
+      integration: pyronix_cloud
+      domain: switch
+  fields:
+    duration:
+      required: false
+      example: "00:05:00"
+      selector:
+        duration:

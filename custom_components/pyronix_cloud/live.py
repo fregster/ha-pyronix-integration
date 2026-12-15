@@ -94,7 +94,12 @@ class LiveSession:
         if task is not None and not task.done():
             task.cancel()
             await asyncio.wait([task])
-        await self._client.close()
+        async with self._coordinator.lock:  # let a running command finish
+            await self._client.close()
+
+    def retry_later(self) -> None:
+        """Schedule a reconnect after a failed first connect, as after a drop."""
+        self._schedule()
 
     def _on_snapshot(self, snapshot: PanelSnapshot) -> None:
         """Publish a pushed change once the login dump is complete."""

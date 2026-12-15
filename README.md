@@ -90,7 +90,9 @@ The full specification is in [PROTOCOL.md](PROTOCOL.md).
 |---|---|
 | `alarm_control_panel` | One entity per panel on level-set panels: level A → *away*, B → *night*, C → *custom bypass*. State comes from the panel's area status codes. Arming stops with the reason if an input is open; the *Force arm* action omits open inputs, as the app does (see [Arming and force arming](#arming-and-force-arming)). Area-set panels get one entity per area. |
 | `binary_sensor` | One per input (zone): open/closed. |
-| `sensor` | Diagnostic: connection state (disabled by default) and fault count. |
+| `sensor` | Diagnostic: connection state (disabled by default) and fault count. *Live updates resume*: when a pause ends. |
+| `switch` | *Live updates*: on keeps the persistent session open, off polls instead. |
+| `button` | *Pause live updates*: frees the panel for the app for the pause length in the options. |
 | Diagnostics | Download with all credentials and identifiers redacted. |
 
 Planned: output switches, input omit, the event log and PIR-camera photos.
@@ -108,6 +110,17 @@ There are two connection modes. You choose one in the options (see
   reconnects with back-off (5 seconds, doubling up to 5 minutes). If nothing at all arrives from
   the cloud for a little over two minutes, the session is treated as dead and reconnects.
   **While it is connected, the HomeControl2 app cannot log in.**
+
+You can also switch modes at any time without reloading, from automations or a dashboard:
+
+- The **Live updates** switch turns persistent mode on (on) or off (off, polling). The choice is
+  saved, so it survives a restart.
+- The **Pause live updates** button, or the `pyronix_cloud.pause_live_updates` action with an
+  optional `duration` (up to 24 hours), says goodbye to the panel, polls instead, and goes live
+  again when the time is up. Use it to free the panel for the HomeControl2 app. While paused, the
+  switch shows off and the **Live updates resume** sensor shows when the pause ends. Turning the
+  switch on ends a pause early; turning it off ends it for good. A pause is not kept across a
+  Home Assistant restart: live updates start again.
 
 Straight after a session ends, the Pyronix Cloud sometimes reports the panel as "not polling" for
 about 35 seconds. Home Assistant then waits and opens the connection again, up to 4 more times, 10
@@ -167,7 +180,8 @@ the integration.
 | Option | What it does | Values |
 |---|---|---|
 | **Connection mode** | How Home Assistant talks to the panel (see [How data is updated](#how-data-is-updated)). | *On-demand* (default, recommended) or *Persistent*. Persistent locks out the HomeControl2 app. |
-| **Poll interval** | Minutes between polls in on-demand mode. Persistent mode ignores it. | 1 to 60 minutes, default 2. |
+| **Poll interval** | Minutes between polls in on-demand mode, and while live updates are paused. Persistent mode ignores it. | 1 to 60 minutes, default 2. |
+| **Pause length** | How long the **Pause live updates** button pauses live updates. | 1 to 1440 minutes, default 5. |
 | **Who can arm and disarm** | Which check Home Assistant makes before it arms or disarms (see below). | *PIN* (default for new entries), *Selected users* or *Anyone*. |
 | **PIN** | The PIN asked for in PIN mode. | 4 to 8 digits. Leave empty to keep the current PIN. |
 | **Users** | In users mode, the Home Assistant users who may arm and disarm. | One or more active users. |
@@ -307,6 +321,24 @@ actions:
         The alarm panel reports {{ states('sensor.pyronix_alarm_faults') }} fault(s).
         Check the keypad or the HomeControl2 app.
 ```
+
+**Live updates overnight, with the panel free for the app from 07:00 to 10:00.**
+
+```yaml
+alias: Pause live updates in the morning
+triggers:
+  - trigger: time
+    at: "07:00:00"
+actions:
+  - action: pyronix_cloud.pause_live_updates
+    target:
+      entity_id: switch.pyronix_alarm_live_updates
+    data:
+      duration: "03:00:00"
+```
+
+To pause whenever you open the app on an iPhone, call the same action (or press
+`button.pyronix_alarm_pause_live_updates`) from a Shortcuts automation for the HomeControl2 app.
 
 **Turn on the hall light when the hall PIR sees movement** (only useful with live updates on).
 
@@ -460,8 +492,9 @@ options, choose an access rule and save.
 
 ### The HomeControl2 app cannot log in
 
-Persistent mode holds the panel's only remote session. Switch to on-demand mode, or accept that
-the app cannot be used while Home Assistant is connected.
+Persistent mode holds the panel's only remote session. Press **Pause live updates** (or call
+`pyronix_cloud.pause_live_updates`) to free it for a while, turn the **Live updates** switch off,
+or accept that the app cannot be used while Home Assistant is connected.
 
 ### Debug logs and diagnostics
 
