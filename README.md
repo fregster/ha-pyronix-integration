@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/fregster/ha-pyronix-integration/actions/workflows/ci.yml/badge.svg)](https://github.com/fregster/ha-pyronix-integration/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/fregster/ha-pyronix-integration?include_prereleases)](https://github.com/fregster/ha-pyronix-integration/releases)
-[![HACS](https://img.shields.io/badge/HACS-integration-41BDF5.svg)](https://hacs.xyz)
+[![Marketplace and HACS](https://img.shields.io/badge/Marketplace%20%7C%20HACS-integration-41BDF5.svg)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-41BDF5.svg)](https://www.home-assistant.io)
 [![PyPI](https://img.shields.io/pypi/v/pyronix-cloud.svg?label=pyronix-cloud)](https://pypi.org/project/pyronix-cloud/)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fregster&repository=ha-pyronix-integration&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fregster&repository=ha-pyronix-integration&category=integration)
 
 Bring your Pyronix intruder alarm into Home Assistant. Arm, disarm and force arm from dashboards,
 voice assistants and automations, see every door contact and PIR as a sensor, and get the panel's
@@ -43,7 +43,7 @@ alarm; see [Known limitations](#known-limitations).
 
 ## Why this integration
 
-- **Installs in minutes with HACS.** One click adds the repository; the client library comes from
+- **Installs in minutes from the Marketplace or HACS.** One click adds the repository; the client library comes from
   PyPI. Setup is a normal Home Assistant config flow that asks for the details shown in the
   HomeControl2 app. No packet captures, emulators or extracted keys.
 - **Complete alarm control.** Arm away, night and custom levels (or individual areas on area-set
@@ -154,15 +154,19 @@ seconds apart. Only the connection is repeated, never a command.
 
 You need Home Assistant 2026.2 or later.
 
-### HACS (recommended)
+### Marketplace or HACS (recommended)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fregster&repository=ha-pyronix-integration&category=integration)
+Home Assistant 2026.11 and later include the **Marketplace** (Settings → Marketplace), which
+replaces HACS. On 2026.2 to 2026.10, install [HACS](https://hacs.xyz) first. The button below
+opens the right one for your version.
 
-1. Click the button above, or search for **Pyronix Cloud** in HACS and install it. If it does
-   not appear yet, add `https://github.com/fregster/ha-pyronix-integration` as a custom
-   repository (category *Integration*) first. HACS installs the `pyronix-cloud` library from
-   PyPI.
-2. Restart Home Assistant.
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fregster&repository=ha-pyronix-integration&category=integration)
+
+1. Click the button above, or search for **Pyronix Cloud** in the Marketplace or HACS and
+   install it. If it does not appear yet, add `https://github.com/fregster/ha-pyronix-integration`
+   as a custom repository (category *Integration*) first. The `pyronix-cloud` library comes
+   from PyPI.
+2. Restart Home Assistant. HACS always needs one; the Marketplace raises a repair when it does.
 3. Add the **Pyronix Cloud** integration and enter the details below.
 
 ### Manual installation
@@ -173,7 +177,12 @@ You need Home Assistant 2026.2 or later.
 2. Restart Home Assistant. It installs the `pyronix-cloud` library from PyPI on first start.
 3. Add the **Pyronix Cloud** integration and enter the details below.
 
-HACS tells you about new releases. With a manual install you have to check for them yourself.
+The Marketplace and HACS tell you about new releases. With a manual install you have to check
+for them yourself.
+
+**Upgrading Home Assistant to 2026.11 or later with HACS installed:** nothing to do. Home
+Assistant moves HACS downloads, custom repositories and their update entities into the
+Marketplace on the first start, and your Pyronix Cloud entry and entities stay as they are.
 
 ## What you need
 
@@ -547,8 +556,8 @@ state are redacted. Attach the diagnostics and the log to an
 1. Go to Settings → Devices & services → Pyronix Cloud, open the entry's menu (⋮) and choose
    **Delete**. Home Assistant says goodbye to the panel and closes the session. The stored
    credentials, the PIN hash and the entities go with the entry.
-2. If you installed with HACS, open HACS, find **Pyronix Cloud**, choose **Remove** from its menu,
-   and restart Home Assistant. For a manual install, delete
+2. If you installed from the Marketplace or HACS, open it, find **Pyronix Cloud**, choose
+   **Remove** from its menu, and restart Home Assistant. For a manual install, delete
    `custom_components/pyronix_cloud` from your configuration directory and restart.
 3. Edit or delete automations and scripts that use its entities or `pyronix_cloud.force_arm`.
 
