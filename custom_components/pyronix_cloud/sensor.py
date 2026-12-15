@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Paul Fryer
 # SPDX-License-Identifier: Apache-2.0
-"""Diagnostic sensor entities for the panel link state and the panel's faults."""
+"""Sensor entities for the panel link, live updates pauses and the panel's faults."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from .const import ConnectionState
 from .entity import PyronixEntity
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -31,9 +33,15 @@ async def async_setup_entry(
     entry: PyronixConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the connection state and faults sensors."""
+    """Add the connection state, live updates resume and faults sensors."""
     coordinator = entry.runtime_data
-    async_add_entities([ConnectionStateSensor(coordinator), FaultsSensor(coordinator)])
+    async_add_entities(
+        [
+            ConnectionStateSensor(coordinator),
+            LiveUpdatesResumeSensor(coordinator),
+            FaultsSensor(coordinator),
+        ]
+    )
 
 
 class ConnectionStateSensor(PyronixEntity, SensorEntity):
@@ -64,6 +72,32 @@ class ConnectionStateSensor(PyronixEntity, SensorEntity):
     def native_value(self) -> str:
         """The coordinator's link state."""
         return self.coordinator.connection_state.value
+
+
+class LiveUpdatesResumeSensor(PyronixEntity, SensorEntity):
+    """When paused live updates start again; unknown when not paused.
+
+    It stays available when the panel cannot be reached, like the switch.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_translation_key = "live_updates_resume"
+
+    def __init__(self, coordinator: PyronixCoordinator) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, "live_updates_resume")
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Always available: the pause does not depend on the panel."""
+        return True
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """The end of the current pause."""
+        return self.coordinator.live_control.paused_until
 
 
 class FaultsSensor(PyronixEntity, SensorEntity):

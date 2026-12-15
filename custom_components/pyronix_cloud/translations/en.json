@@ -102,6 +102,7 @@
         "data": {
           "mode": "Connection mode",
           "scan_interval": "Poll interval",
+          "pause_minutes": "Pause length",
           "arm_access": "Who can arm and disarm",
           "pin": "PIN",
           "users": "Users",
@@ -109,8 +110,9 @@
           "always_force_arm": "Always force arm"
         },
         "data_description": {
-          "mode": "On-demand opens a short session for each poll and each command. Persistent keeps one session open and receives changes as they happen.",
+          "mode": "On-demand opens a short session for each poll and each command. Persistent keeps one session open and receives changes as they happen. The Live updates switch changes this too.",
           "scan_interval": "Minutes between polls in on-demand mode (1 to 60).",
+          "pause_minutes": "Minutes the Pause live updates button frees the panel for the HomeControl2 app before live updates start again (1 to 1440).",
           "arm_access": "PIN: anyone who enters the PIN in Home Assistant. Users: only the users you choose below. Anyone: no check at all, so every Home Assistant user, automation and script can disarm the alarm.",
           "pin": "4 to 8 digits. Leave empty to keep the current PIN. Home Assistant stores only a salted hash of it.",
           "users": "In users mode, the Home Assistant users who may arm and disarm.",
@@ -185,9 +187,20 @@
     },
     "arm_refused": {
       "message": "{area} cannot be armed: {reason}. Close it, or use the Force arm action to omit open inputs."
+    },
+    "live_updates_off": {
+      "message": "Live updates are off, so there is nothing to pause. Turn on the Live updates switch first."
+    },
+    "invalid_pause": {
+      "message": "The pause must be between 1 second and 24 hours. To stop live updates for longer, turn off the Live updates switch."
     }
   },
   "entity": {
+    "button": {
+      "pause_live_updates": {
+        "name": "Pause live updates"
+      }
+    },
     "sensor": {
       "connection_state": {
         "name": "Connection state",
@@ -200,6 +213,14 @@
       },
       "faults": {
         "name": "Faults"
+      },
+      "live_updates_resume": {
+        "name": "Live updates resume"
+      }
+    },
+    "switch": {
+      "live_updates": {
+        "name": "Live updates"
       }
     }
   },
@@ -215,6 +236,16 @@
         "mode": {
           "name": "Mode",
           "description": "On a level-set panel, which level to set (default away). Ignored by area entities."
+        }
+      }
+    },
+    "pause_live_updates": {
+      "name": "Pause live updates",
+      "description": "Closes the live session so the HomeControl2 app can use the panel, polls the panel instead, and starts live updates again when the time is up. Turn the Live updates switch on to end the pause early.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "How long to pause, up to 24 hours. Defaults to the pause length in the integration's options."
         }
       }
     }
