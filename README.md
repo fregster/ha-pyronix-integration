@@ -99,7 +99,7 @@ the same when you set up the same panel again. Full notes are on the
 | Panels | Pyronix **Euro 46** (verified by the maintainer) and **Enforcer** (verified by an end user). Enforcer X, which uses a 32-character System ID, is not supported. |
 | Panel connectivity | Any module that connects the panel to the Pyronix Cloud (for example DIGI-WiFi or DIGI-LAN) |
 | Subscription | An active Pyronix Cloud subscription for the panel |
-| Panel modes | Level-set panels (levels A/B/C) and area-set panels |
+| Panel modes | Level-set panels (levels A to D) and area-set panels |
 
 On the Euro 46, arming, disarming, force arming, state polling and live updates have all been
 checked against the real panel.
@@ -111,9 +111,10 @@ Using another model or firmware version? Reports, good or bad, help everyone; pl
 
 | HA platform | What it shows |
 |---|---|
-| `alarm_control_panel` | One entity per panel on level-set panels: level A → *away*, B → *night*, C → *custom bypass*. State comes from the panel's area status codes. Arming stops with the reason if an input is open; the *Force arm* action omits open inputs, as the app does (see [Arming and force arming](#arming-and-force-arming)). Area-set panels get one entity per area. |
+| `alarm_control_panel` | One entity per panel on level-set panels: by default level A → *away*, B → *night*, C → *custom bypass*, D → *home* (changeable in the options, and labelled with the panel's own level names). State comes from the panel's area status codes. Arming stops with the reason if an input is open; the *Force arm* action omits open inputs, as the app does (see [Arming and force arming](#arming-and-force-arming)). Area-set panels get one entity per area. |
 | `binary_sensor` | One per input (zone): open/closed. |
-| `sensor` | Diagnostic: connection state (disabled by default) and fault count. *Live updates resume*: when a pause ends. |
+| `button` | *Refresh now* reads the panel at once. |
+| `sensor` | Diagnostic: connection state (disabled by default) and fault count, with the fault names in its `faults` attribute. *Last updated*: when the panel was last heard from. *Live updates resume*: when a pause ends. |
 | `switch` | *Live updates*: on keeps the persistent session open, off polls instead. |
 | `button` | *Pause live updates*: frees the panel for the app for the pause length in the options. |
 | Device info | The panel firmware version, updated when the panel reports a new one. |

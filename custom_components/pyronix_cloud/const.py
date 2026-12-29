@@ -69,19 +69,27 @@ ATTR_MODE: Final = "mode"
 SERVICE_PAUSE_LIVE_UPDATES: Final = "pause_live_updates"
 ATTR_DURATION: Final = "duration"
 
-LEVEL_MODES: Final[dict[str, AlarmControlPanelState]] = {
-    "A": AlarmControlPanelState.ARMED_AWAY,
-    "B": AlarmControlPanelState.ARMED_NIGHT,
-    "C": AlarmControlPanelState.ARMED_CUSTOM_BYPASS,
-}
-"""Home Assistant arm mode of each set level, by area letter."""
+CONF_LEVEL_MODES: Final = "level_modes"
+"""Option: the arm mode of each set level, by area letter."""
+MODE_NOT_USED: Final = "none"
+"""A level that Home Assistant shows but cannot set."""
 
 FORCE_ARM_MODES: Final[dict[str, AlarmControlPanelState]] = {
     "away": AlarmControlPanelState.ARMED_AWAY,
     "night": AlarmControlPanelState.ARMED_NIGHT,
+    "home": AlarmControlPanelState.ARMED_HOME,
+    "vacation": AlarmControlPanelState.ARMED_VACATION,
     "custom_bypass": AlarmControlPanelState.ARMED_CUSTOM_BYPASS,
 }
-"""The ``mode`` field of the force_arm action and the arm mode it stands for."""
+"""The arm modes a level can use, by the name used in options and force_arm."""
+
+DEFAULT_LEVEL_MODES: Final[dict[str, str]] = {
+    "A": "away",
+    "B": "night",
+    "C": "custom_bypass",
+    "D": "home",
+}
+"""The mode name of each level until the user chooses otherwise."""
 
 
 class ArmAccess(StrEnum):

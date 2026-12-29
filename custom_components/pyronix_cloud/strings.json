@@ -123,7 +123,8 @@
     },
     "error": {
       "invalid_pin": "Enter a PIN of 4 to 8 digits.",
-      "no_users": "Choose at least one user."
+      "no_users": "Choose at least one user.",
+      "duplicate_mode": "Each arm mode can be used by one level only."
     }
   },
   "selector": {
@@ -142,9 +143,21 @@
     },
     "force_arm_mode": {
       "options": {
-        "away": "Away (level A)",
-        "night": "Night (level B)",
-        "custom_bypass": "Custom bypass (level C)"
+        "away": "Away",
+        "night": "Night",
+        "home": "Home",
+        "vacation": "Vacation",
+        "custom_bypass": "Custom bypass"
+      }
+    },
+    "level_mode": {
+      "options": {
+        "away": "Away",
+        "night": "Night",
+        "home": "Home",
+        "vacation": "Vacation",
+        "custom_bypass": "Custom bypass",
+        "none": "Not used"
       }
     }
   },
@@ -186,7 +199,7 @@
       "message": "Automations and scripts are not allowed to arm or disarm this panel. An admin can allow them in the integration's options."
     },
     "arm_refused": {
-      "message": "{area} cannot be armed: {reason}. Close it, or use the Force arm action to omit open inputs."
+      "message": "{area} cannot be armed: {reason}. Close any open door or clear the fault on the panel, or use the Force arm action to set anyway."
     },
     "live_updates_off": {
       "message": "Live updates are off, so there is nothing to pause. Turn on the Live updates switch first."
@@ -197,6 +210,9 @@
   },
   "entity": {
     "button": {
+      "refresh": {
+        "name": "Refresh now"
+      },
       "pause_live_updates": {
         "name": "Pause live updates"
       }
@@ -216,6 +232,12 @@
       },
       "live_updates_resume": {
         "name": "Live updates resume"
+      },
+      "last_updated": {
+        "name": "Last updated"
+      },
+      "set_level": {
+        "name": "Set level"
       }
     },
     "switch": {
@@ -235,7 +257,7 @@
         },
         "mode": {
           "name": "Mode",
-          "description": "On a level-set panel, which level to set (default away). Ignored by area entities."
+          "description": "On a level-set panel, the arm mode of the level to set (default away). Ignored by area entities."
         }
       }
     },

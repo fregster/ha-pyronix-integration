@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Paul Fryer
 # SPDX-License-Identifier: Apache-2.0
-"""Button entity that pauses live updates for the pause length in the options."""
+"""Button entities: read the panel now, and pause live updates."""
 
 from __future__ import annotations
 
@@ -25,8 +25,36 @@ async def async_setup_entry(
     entry: PyronixConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the pause button."""
-    async_add_entities([PauseLiveUpdatesButton(entry.runtime_data)])
+    """Add the refresh and pause buttons."""
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [RefreshButton(coordinator), PauseLiveUpdatesButton(coordinator)]
+    )
+
+
+class RefreshButton(PyronixEntity, ButtonEntity):
+    """Reads the panel now instead of waiting for the next poll.
+
+    It only reads, so it needs no access check. It stays available when the
+    panel cannot be reached, to try again.
+    """
+
+    _attr_translation_key = "refresh"
+
+    def __init__(self, coordinator: PyronixCoordinator) -> None:
+        """Create the button."""
+        super().__init__(coordinator, "refresh")
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Always available."""
+        return True
+
+    @override
+    async def async_press(self) -> None:
+        """Read the panel state."""
+        await self.coordinator.async_refresh()
 
 
 class PauseLiveUpdatesButton(PyronixEntity, ButtonEntity):

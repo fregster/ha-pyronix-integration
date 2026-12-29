@@ -17,8 +17,9 @@ from homeassistant.exceptions import ServiceValidationError
 from pyronix_cloud import AreaStatus, SetType
 
 from .access import AccessPolicy, async_check_access
-from .const import CONF_ALWAYS_FORCE_ARM, DOMAIN, FORCE_ARM_MODES, LEVEL_MODES
+from .const import CONF_ALWAYS_FORCE_ARM, DOMAIN, FORCE_ARM_MODES
 from .entity import PyronixEntity
+from .levels import OFF_STATUSES, level_areas, level_modes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -36,6 +37,10 @@ PARALLEL_UPDATES = 1
 _MODE_FEATURES: Final[dict[AlarmControlPanelState, AlarmControlPanelEntityFeature]] = {
     AlarmControlPanelState.ARMED_AWAY: AlarmControlPanelEntityFeature.ARM_AWAY,
     AlarmControlPanelState.ARMED_NIGHT: AlarmControlPanelEntityFeature.ARM_NIGHT,
+    AlarmControlPanelState.ARMED_HOME: AlarmControlPanelEntityFeature.ARM_HOME,
+    AlarmControlPanelState.ARMED_VACATION: (
+        AlarmControlPanelEntityFeature.ARM_VACATION
+    ),
     AlarmControlPanelState.ARMED_CUSTOM_BYPASS: (
         AlarmControlPanelEntityFeature.ARM_CUSTOM_BYPASS
     ),
@@ -86,16 +91,6 @@ def alarm_state(
     if AreaStatus.SETTING in statuses:
         return AlarmControlPanelState.ARMING
     return AlarmControlPanelState.DISARMED
-
-
-def level_areas(snapshot: PanelSnapshot) -> dict[str, Area]:
-    """Return the in-use level areas by letter, in A, B, C order."""
-    by_letter = {area.letter: area for area in snapshot.areas.values()}
-    return {
-        letter: by_letter[letter]
-        for letter in LEVEL_MODES
-        if letter in by_letter and by_letter[letter].in_use
-    }
 
 
 def settable(snapshot: PanelSnapshot) -> frozenset[int]:
@@ -157,19 +152,20 @@ class _PanelAlarm(PyronixEntity, AlarmControlPanelEntity):
 
 
 class LevelAlarm(_PanelAlarm):
-    """The whole panel on a level-set panel: level A away, B night, C bypass."""
+    """The whole panel on a level-set panel: each level is one arm mode."""
 
     _attr_name = None
 
     def __init__(self, coordinator: PyronixCoordinator) -> None:
         """Create the panel's single alarm entity."""
         super().__init__(coordinator, "alarm")
+        self._modes = level_modes(coordinator.config_entry.options)
 
     @property
     @override
     def alarm_state(self) -> AlarmControlPanelState | None:
         """The state of the level areas."""
-        return alarm_state(level_areas(self.snapshot).values(), LEVEL_MODES)
+        return alarm_state(level_areas(self.snapshot).values(), self._modes)
 
     @property
     @override
@@ -178,37 +174,51 @@ class LevelAlarm(_PanelAlarm):
         allowed = settable(self.snapshot)
         features = _NO_FEATURES
         for letter, area in level_areas(self.snapshot).items():
-            if area.number in allowed:
-                features |= _MODE_FEATURES[LEVEL_MODES[letter]]
+            if area.number in allowed and letter in self._modes:
+                features |= _MODE_FEATURES[self._modes[letter]]
         return features
 
     def _level(self, mode: AlarmControlPanelState) -> int | None:
         """Return the area number of the level for ``mode``, if it can be set."""
         if not self.supported_features & _MODE_FEATURES[mode]:
             return None
-        letter = next(k for k, v in LEVEL_MODES.items() if v is mode)
-        return level_areas(self.snapshot)[letter].number
+        areas = level_areas(self.snapshot)
+        return next(
+            areas[letter].number
+            for letter, chosen in self._modes.items()
+            if chosen is mode and letter in areas
+        )
 
     @override
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
-        """Set level A."""
+        """Set the level mapped to away."""
         await self._async_arm(self._level(AlarmControlPanelState.ARMED_AWAY), code)
 
     @override
     async def async_alarm_arm_night(self, code: str | None = None) -> None:
-        """Set level B."""
+        """Set the level mapped to night."""
         await self._async_arm(self._level(AlarmControlPanelState.ARMED_NIGHT), code)
 
     @override
+    async def async_alarm_arm_home(self, code: str | None = None) -> None:
+        """Set the level mapped to home."""
+        await self._async_arm(self._level(AlarmControlPanelState.ARMED_HOME), code)
+
+    @override
+    async def async_alarm_arm_vacation(self, code: str | None = None) -> None:
+        """Set the level mapped to vacation."""
+        await self._async_arm(self._level(AlarmControlPanelState.ARMED_VACATION), code)
+
+    @override
     async def async_alarm_arm_custom_bypass(self, code: str | None = None) -> None:
-        """Set level C."""
+        """Set the level mapped to custom bypass."""
         level = self._level(AlarmControlPanelState.ARMED_CUSTOM_BYPASS)
         await self._async_arm(level, code)
 
     async def async_force_arm(
         self, code: str | None = None, mode: str = "away"
     ) -> None:
-        """Force-set the level of ``mode`` (away A, night B, custom_bypass C)."""
+        """Force-set the level mapped to ``mode``."""
         level = self._level(FORCE_ARM_MODES[mode])
         await self._async_arm(level, self.code_or_default_code(code), force=True)
 
@@ -223,7 +233,7 @@ class LevelAlarm(_PanelAlarm):
         numbers = [
             area.number
             for area in level_areas(self.snapshot).values()
-            if area.status is not AreaStatus.UNSET
+            if area.status not in OFF_STATUSES
         ]
         await self._async_disarm(numbers, code)
 

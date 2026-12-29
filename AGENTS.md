@@ -64,6 +64,7 @@ custom_components/pyronix_cloud
   live.py             persistent mode: one open session, pushes, reconnect with back-off
   services.py         registers the pyronix_cloud.force_arm entity action
   device_firmware.py  updates the device's sw_version when the panel firmware changes
+  arming_followup.py  early re-reads while an area is still setting
   alarm_control_panel.py / binary_sensor.py / sensor.py / diagnostics.py (redacted)
         │
         ▼

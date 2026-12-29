@@ -19,6 +19,8 @@ force_arm:
           options:
             - away
             - night
+            - home
+            - vacation
             - custom_bypass
 pause_live_updates:
   target:

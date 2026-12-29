@@ -11,11 +11,19 @@ import logging
 from typing import TYPE_CHECKING, override
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
-from pyronix_cloud import PanelSnapshot, PyronixError
+from pyronix_cloud import (
+    CommandNotConfirmedError,
+    PanelBusyError,
+    PanelSnapshot,
+    PyronixError,
+)
 
+from .arming_followup import ArmingFollowUp
 from .client_factory import create_client
 from .command_errors import AUTH_ERRORS, command_error, update_failed
 from .const import (
@@ -26,12 +34,14 @@ from .const import (
     MODE_PERSISTENT,
     ConnectionState,
 )
+from .levels import OFF_STATUSES
 from .live import LiveSession
 from .live_control import LiveControl
 from .missed_polls import MissedPolls
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+    from datetime import datetime
 
     from homeassistant.core import HomeAssistant
 
@@ -68,7 +78,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
             config_entry=entry,
             name=DOMAIN,
             update_interval=None if persistent else self._poll_interval,
-            always_update=False,
+            always_update=True,  # the "Last updated" sensor moves on every read
         )
         # Sessions follow each other closely (polls, commands, reconnects), and
         # the cloud may refuse one with `n` right after the last goodbye.
@@ -77,6 +87,8 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         self._state = ConnectionState.IDLE
         self._live = LiveSession(self) if persistent else None
         self._missed = MissedPolls()
+        self._followup = ArmingFollowUp(self)
+        self.last_received: datetime | None = None
         self.live_control = LiveControl(self, enabled=persistent)
 
     @property
@@ -123,7 +135,21 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
             HomeAssistantError: The panel did not unset the areas.
         """
         numbers = tuple(areas)
-        await self._async_command(lambda client: client.disarm(numbers))
+
+        async def disarm(client: PyronixClient) -> PanelSnapshot:
+            try:
+                return await client.disarm(numbers)
+            except CommandNotConfirmedError as err:
+                # A panel with a fault reports CanOverride, not Unset, afterwards.
+                after = err.snapshot
+                if after is not None and all(
+                    n in after.areas and after.areas[n].status in OFF_STATUSES
+                    for n in numbers
+                ):
+                    return after
+                raise
+
+        await self._async_command(disarm)
 
     async def async_set_live(self, *, live: bool) -> None:
         """Switch between the live session and polling, then refresh.
@@ -152,6 +178,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
     async def async_close(self) -> None:
         """Stop reconnecting, say goodbye and close the session. Idempotent."""
         self.live_control.cancel()
+        self._followup.cancel()
         if self._live is not None:
             await self._live.async_stop()
         else:
@@ -179,7 +206,20 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         except PyronixError as err:
             return self._keep_last_snapshot(err)
         self._missed.succeeded()
+        self._received(snapshot)
         return snapshot
+
+    @callback
+    @override
+    def async_set_updated_data(self, data: PanelSnapshot) -> None:
+        """Publish state the panel pushed or a command returned."""
+        self._received(data)
+        super().async_set_updated_data(data)
+
+    def _received(self, snapshot: PanelSnapshot) -> None:
+        """Note fresh panel state: its time, and whether to re-check soon."""
+        self.last_received = dt_util.utcnow()
+        self._followup.check(snapshot)
 
     def _keep_last_snapshot(self, err: PyronixError) -> PanelSnapshot:
         """Return the last state after a missed poll, or raise once too many missed.
@@ -189,6 +229,11 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         Raises:
             UpdateFailed: Live mode, no state yet, or too many polls in a row failed.
         """
+        busy = self._live is None and isinstance(err, PanelBusyError)
+        if busy and self._missed.busy():
+            _LOGGER.debug("Panel in use elsewhere; showing the last state")
+            self._followup.check(self.data)
+            return self.data
         if self._live is not None or not self._missed.failed():
             raise update_failed(err) from err
         _LOGGER.warning(
@@ -197,6 +242,7 @@ class PyronixCoordinator(DataUpdateCoordinator[PanelSnapshot]):
             type(err).__name__,
             self._missed.missed,
         )
+        self._followup.check(self.data)
         return self.data
 
     async def _async_command(self, action: ClientAction) -> None:

@@ -1,6 +1,9 @@
 {
   "entity": {
     "button": {
+      "refresh": {
+        "default": "mdi:refresh"
+      },
       "pause_live_updates": {
         "default": "mdi:pause-circle-outline"
       }

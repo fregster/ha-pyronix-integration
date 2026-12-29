@@ -19,6 +19,7 @@ from tests.integration.conftest import PERSISTENT, until
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.common import MockConfigEntry  # type: ignore[import-untyped]  # the HA test plugin ships no py.typed
 
@@ -89,7 +90,7 @@ async def test_faults_count(hass: HomeAssistant, cloud: FakeCloud) -> None:
     faults = hass.states.get(entity_id(hass, "faults"))
     assert faults is not None
     assert faults.state == "0"
-    assert set(faults.attributes) == {"friendly_name", "state_class"}
+    assert faults.attributes["faults"] == []
     entry = er.async_get(hass).async_get(entity_id(hass, "faults"))
     assert entry is not None
     assert entry.entity_category is EntityCategory.DIAGNOSTIC
@@ -101,3 +102,29 @@ async def test_faults_count(hass: HomeAssistant, cloud: FakeCloud) -> None:
         json.dumps({"type": "fault", "Faults": 1, "Detail": [panel_fault]})
     )
     await until(lambda: state_of(hass, "faults") == "2")
+    both = hass.states.get(entity_id(hass, "faults"))
+    assert both is not None
+    assert both.attributes["faults"] == ["Mains Fail", "Landing DT Open"]
+
+
+async def test_last_updated_moves_only_on_a_successful_read(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    loaded: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    first = state_of(hass, "last_updated")
+    freezer.tick(60)
+    await loaded.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    second = state_of(hass, "last_updated")
+    assert first is not None
+    assert second is not None
+    assert second > first
+    cloud.behaviour = CloudBehaviour(error_letter="n")
+    for _ in range(2):
+        freezer.tick(60)
+        await loaded.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert state_of(hass, "faults") == STATE_UNAVAILABLE
+    assert state_of(hass, "last_updated") == second

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Paul Fryer
 # SPDX-License-Identifier: Apache-2.0
-"""Sensor entities for the panel link, live updates pauses and the panel's faults."""
+"""Sensor entities for the panel link, its age, pauses and faults."""
 
 from __future__ import annotations
 
@@ -13,8 +13,11 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory
 
+from pyronix_cloud import SetType
+
 from .const import ConnectionState
 from .entity import PyronixEntity
+from .levels import OFF_STATUSES, level_areas, level_label
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -40,8 +43,11 @@ async def async_setup_entry(
             ConnectionStateSensor(coordinator),
             LiveUpdatesResumeSensor(coordinator),
             FaultsSensor(coordinator),
+            LastUpdatedSensor(coordinator),
         ]
     )
+    if coordinator.data.set_type is SetType.LEVEL:
+        async_add_entities([SetLevelSensor(coordinator)])
 
 
 class ConnectionStateSensor(PyronixEntity, SensorEntity):
@@ -103,7 +109,7 @@ class LiveUpdatesResumeSensor(PyronixEntity, SensorEntity):
 class FaultsSensor(PyronixEntity, SensorEntity):
     """How many faults the panel reports, panel-wide and per area.
 
-    The fault texts are in the diagnostics download, not in attributes.
+    The ``faults`` attribute lists each fault text once.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -121,3 +127,63 @@ class FaultsSensor(PyronixEntity, SensorEntity):
         snapshot = self.snapshot
         area_faults = sum(len(area.faults) for area in snapshot.areas.values())
         return len(snapshot.faults) + area_faults
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, list[str]]:
+        """The fault texts, without the repeats across areas."""
+        snapshot = self.snapshot
+        texts = [fault.text for fault in snapshot.faults]
+        texts += [text for area in snapshot.areas.values() for text in area.faults]
+        return {"faults": list(dict.fromkeys(texts))}
+
+
+class LastUpdatedSensor(PyronixEntity, SensorEntity):
+    """When the panel state was last received.
+
+    It stays available when the panel cannot be reached, to show how old the
+    last state is.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "last_updated"
+
+    def __init__(self, coordinator: PyronixCoordinator) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, "last_updated")
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Always available: the age matters most when polls fail."""
+        return True
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """The time of the last successful read, command or push."""
+        return self.coordinator.last_received
+
+
+class SetLevelSensor(PyronixEntity, SensorEntity):
+    """The panel's name of the level that is set, or "Unset"."""
+
+    _attr_translation_key = "set_level"
+
+    def __init__(self, coordinator: PyronixCoordinator) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, "set_level")
+
+    @property
+    @override
+    def native_value(self) -> str:
+        """The first level that is not off."""
+        return next(
+            (
+                level_label(area)
+                for area in level_areas(self.snapshot).values()
+                if area.status not in OFF_STATUSES
+            ),
+            "Unset",
+        )

@@ -26,6 +26,6 @@ async def test_force_arm_rejects_an_unknown_mode(hass: HomeAssistant) -> None:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_FORCE_ARM,
-            {ATTR_ENTITY_ID: "alarm_control_panel.x", "mode": "home"},
+            {ATTR_ENTITY_ID: "alarm_control_panel.x", "mode": "holiday"},
             blocking=True,
         )
